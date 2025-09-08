@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:gravity="center"
+    android:padding="10dp"
+    android:background="@drawable/back2">
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:fontFamily="sans-serif-medium"
+        android:text="Phrases:"
+        android:textColor="#51045E"
+        android:textColorLink="#4D005A"
+        android:textSize="34sp"
+        android:layout_marginBottom="20dp"> </TextView>
+
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="10dp"
+
+        android:orientation="vertical">
+
+        <ImageButton
+            android:id="@+id/btnEverydayCategory"
+            android:layout_width="140dp"
+            android:layout_height="140dp"
+            android:adjustViewBounds="true"
+            android:background="@color/white"
+            android:contentDescription="Повседневные фразы"
+            android:padding="8dp"
+            android:scaleType="centerCrop"
+            android:layout_gravity="center"
+            android:src="@drawable/everyday" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:background="#D3EEFA"
+            android:fontFamily="sans-serif-medium"
+            android:text="Everyday phrases"
+            android:textAppearance="@style/TextAppearance.AppCompat.Medium"
+            android:textColor="#050563"
+            android:textSize="20sp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:gravity="center"
+        android:layout_marginBottom="10dp">
+
+        <ImageButton
+            android:id="@+id/btnShopCategory"
+            android:layout_width="140dp"
+            android:layout_height="140dp"
+            android:adjustViewBounds="true"
+            android:contentDescription="Магазин"
+            android:padding="5dp"
+            android:scaleType="centerCrop"
+            android:src="@drawable/shop" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="5dp"
+            android:background="#D8F6D9"
+            android:fontFamily="sans-serif-medium"
+            android:text="Shop"
+            android:textColor="#0A5A0C"
+            android:textSize="20sp" />
+    </LinearLayout>
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:gravity="center">
+
+        <ImageButton
+            android:id="@+id/btnEmergencyCategory"
+            android:layout_width="140dp"
+            android:layout_height="140dp"
+            android:src="@drawable/emergency"
+            android:contentDescription="Экстренные случаи"
+            android:background="@color/white"
+            android:scaleType="centerCrop"
+            android:padding="8dp"
+            android:adjustViewBounds="true" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:background="#FFECEB"
+            android:fontFamily="sans-serif-medium"
+            android:text="Emergency cases"
+            android:textColor="#730D06"
+            android:textSize="20sp" />
+    </LinearLayout>
+
+</LinearLayout>
