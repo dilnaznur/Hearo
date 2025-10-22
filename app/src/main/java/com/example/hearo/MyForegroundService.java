@@ -15,15 +15,13 @@ import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.app.Service;
 import android.os.IBinder;
-
 import androidx.annotation.Nullable;
 import androidx.core.app.NotificationCompat;
-
+import androidx.localbroadcastmanager.content.LocalBroadcastManager;
 import org.tensorflow.lite.support.audio.TensorAudio;
 import org.tensorflow.lite.support.label.Category;
 import org.tensorflow.lite.task.audio.classifier.AudioClassifier;
 import org.tensorflow.lite.task.audio.classifier.Classifications;
-
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
@@ -31,28 +29,58 @@ import java.util.List;
 public class MyForegroundService extends Service {
 
     private static final String CHANNEL_ID = "AudioServiceChannel";
+
+    // Broadcast actions для отправки данных в Activity
+    public static final String ACTION_CLASSIFICATION_RESULT = "com.example.hearo.CLASSIFICATION_RESULT";
+    public static final String ACTION_DANGER_DETECTED = "com.example.hearo.DANGER_DETECTED";
+    public static final String EXTRA_CLASSIFICATIONS = "classifications";
+    public static final String EXTRA_DANGER_TYPE = "danger_type";
+
     private AudioClassifier classifier;
     private TensorAudio tensor;
     private AudioRecord record;
     private boolean hasVibratedRecently = false;
     private static final float probabilityThreshold = 0.3f;
+    private BluetoothHelper bluetoothHelper;
+    private Handler handler;
+    private Runnable classificationRunnable;
+    private boolean isRunning = false;
 
     @Override
     public void onCreate() {
         super.onCreate();
         createNotificationChannel();
         startForeground(1, buildNotification());
+
+        // Инициализация Bluetooth
+        bluetoothHelper = new BluetoothHelper(this);
+
+        // ПОПЫТКА подключения к ESP32 (не критично если не получится)
+        new Thread(() -> {
+            try {
+                if (bluetoothHelper.isBluetoothAvailable() && bluetoothHelper.isBluetoothEnabled()) {
+                    bluetoothHelper.connectToESP32();
+                }
+            } catch (Exception e) {
+                e.printStackTrace();
+                // Продолжаем работу без ESP32
+            }
+        }).start();
+
         try {
             classifier = AudioClassifier.createFromFile(this, "yamnet_classification.tflite");
             tensor = classifier.createInputTensorAudio();
         } catch (IOException e) {
             e.printStackTrace();
         }
-        startAudioClassification();
     }
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        if (!isRunning) {
+            startAudioClassification();
+            isRunning = true;
+        }
         return START_STICKY;
     }
 
@@ -63,58 +91,132 @@ public class MyForegroundService extends Service {
     }
 
     private void startAudioClassification() {
+        if (record != null) {
+            try {
+                record.stop();
+                record.release();
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+        }
+
         record = classifier.createAudioRecord();
         record.startRecording();
 
-        Handler handler = new Handler(Looper.getMainLooper());
-        Runnable runnable = new Runnable() {
+        handler = new Handler(Looper.getMainLooper());
+        classificationRunnable = new Runnable() {
             @Override
             public void run() {
-                tensor.load(record);
-                List<Classifications> output = classifier.classify(tensor);
-                List<Category> finalOutput = new ArrayList<>();
-                for (Classifications classifications : output) {
-                    for (Category category : classifications.getCategories()) {
-                        if (category.getScore() > probabilityThreshold) {
-                            finalOutput.add(category);
+                try {
+                    tensor.load(record);
+                    List<Classifications> output = classifier.classify(tensor);
+                    List<Category> finalOutput = new ArrayList<>();
+
+                    for (Classifications classifications : output) {
+                        for (Category category : classifications.getCategories()) {
+                            if (category.getScore() > probabilityThreshold) {
+                                finalOutput.add(category);
+                            }
                         }
                     }
-                }
-                finalOutput.sort((o1, o2) -> Float.compare(o2.getScore(), o1.getScore()));
+                    finalOutput.sort((o1, o2) -> Float.compare(o2.getScore(), o1.getScore()));
 
-                SharedPreferences prefs = getSharedPreferences("sound_prefs", MODE_PRIVATE);
+                    // Отправляем результаты в Activity для отображения
+                    sendClassificationResults(finalOutput);
 
-                boolean dangerousSoundDetected = false;
-                String detectedLabel = null;
+                    SharedPreferences prefs = getSharedPreferences("sound_prefs", MODE_PRIVATE);
+                    boolean dangerousSoundDetected = false;
+                    String detectedLabel = null;
 
-                for (Category category : finalOutput) {
-                    String label = category.getLabel().toLowerCase();
+                    for (Category category : finalOutput) {
+                        String label = category.getLabel().toLowerCase();
 
-                    if ((label.contains("car horn") && prefs.getBoolean("car_horn", true)) ||
-                            (label.contains("siren") && prefs.getBoolean("siren", true)) ||
-                            (label.contains("doorbell") && prefs.getBoolean("doorbell", true)) ||
-                            (label.contains("crying") && prefs.getBoolean("crying", true)) ||
-                            (label.contains("glass") && prefs.getBoolean("glass", true)) ||
-                            (label.contains("microwave") && prefs.getBoolean("microwave", true))) {
+                        if (label.contains("car horn") && prefs.getBoolean("car_horn", true)) {
+                            dangerousSoundDetected = true;
+                            detectedLabel = "car_horn";
+                            break;
+                        } else if (label.contains("siren") && prefs.getBoolean("siren", true)) {
+                            dangerousSoundDetected = true;
+                            detectedLabel = "siren";
+                            break;
+                        } else if (label.contains("bell") && prefs.getBoolean("bell", true)) {
+                            dangerousSoundDetected = true;
+                            detectedLabel = "doorbell";
+                            break;
+                        } else if (label.contains("crying") && prefs.getBoolean("crying", true)) {
+                            dangerousSoundDetected = true;
+                            detectedLabel = "crying";
+                            break;
+                        } else if (label.contains("glass") && prefs.getBoolean("glass", true)) {
+                            dangerousSoundDetected = true;
+                            detectedLabel = "glass";
+                            break;
+                        } else if (label.contains("microwave") && prefs.getBoolean("microwave", true)) {
+                            dangerousSoundDetected = true;
+                            detectedLabel = "microwave";
+                            break;
+                        }
+                    }
 
-                        dangerousSoundDetected = true;
-                        detectedLabel = label;
-                        break;
+                    if (dangerousSoundDetected && !hasVibratedRecently) {
+                        // Отправка на ESP32 (если подключен)
+                        if (bluetoothHelper != null) {
+                            try {
+                                if (bluetoothHelper.isConnected()) {
+                                    bluetoothHelper.sendData(detectedLabel);
+                                }
+                            } catch (Exception e) {
+                                e.printStackTrace();
+                                // Продолжаем работу без отправки на ESP32
+                            }
+                        }
+
+                        // Отправляем в Activity информацию об опасном звуке
+                        sendDangerDetected(detectedLabel);
+
+                        vibratePhone();
+                        toggleFlashlight(true);
+                        sendSoundNotification(detectedLabel);
+                        new Handler().postDelayed(() -> toggleFlashlight(false), 1500);
+                        hasVibratedRecently = true;
+                        new Handler().postDelayed(() -> hasVibratedRecently = false, 5000);
+                    }
+
+                    if (isRunning) {
+                        handler.postDelayed(this, 500);
+                    }
+                } catch (Exception e) {
+                    e.printStackTrace();
+                    if (isRunning) {
+                        handler.postDelayed(this, 500);
                     }
                 }
-
-                if (dangerousSoundDetected && !hasVibratedRecently) {
-                    vibratePhone();
-                    toggleFlashlight(true);
-                    sendSoundNotification(detectedLabel);
-                    new Handler().postDelayed(() -> toggleFlashlight(false), 1500);
-                    hasVibratedRecently = true;
-                    new Handler().postDelayed(() -> hasVibratedRecently = false, 5000);
-                }
-                handler.postDelayed(this, 500);
             }
         };
-        handler.post(runnable);
+        handler.post(classificationRunnable);
+    }
+
+    // Отправка результатов классификации в Activity
+    private void sendClassificationResults(List<Category> results) {
+        Intent intent = new Intent(ACTION_CLASSIFICATION_RESULT);
+
+        StringBuilder resultsStr = new StringBuilder();
+        for (Category category : results) {
+            resultsStr.append(category.getLabel().toLowerCase())
+                    .append(": ")
+                    .append(category.getScore())
+                    .append("\n");
+        }
+
+        intent.putExtra(EXTRA_CLASSIFICATIONS, resultsStr.toString());
+        LocalBroadcastManager.getInstance(this).sendBroadcast(intent);
+    }
+
+    // Отправка информации об опасном звуке в Activity
+    private void sendDangerDetected(String dangerType) {
+        Intent intent = new Intent(ACTION_DANGER_DETECTED);
+        intent.putExtra(EXTRA_DANGER_TYPE, dangerType);
+        LocalBroadcastManager.getInstance(this).sendBroadcast(intent);
     }
 
     private void vibratePhone() {
@@ -152,7 +254,6 @@ public class MyForegroundService extends Service {
         notificationManager.notify(2, builder.build());
     }
 
-
     private Notification buildNotification() {
         return new NotificationCompat.Builder(this, CHANNEL_ID)
                 .setContentTitle("Audio Service")
@@ -161,7 +262,6 @@ public class MyForegroundService extends Service {
                 .setOngoing(true)
                 .build();
     }
-
 
     private void createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -177,12 +277,35 @@ public class MyForegroundService extends Service {
         }
     }
 
-
     @Override
     public void onDestroy() {
         super.onDestroy();
+        isRunning = false;
+
+        if (handler != null && classificationRunnable != null) {
+            handler.removeCallbacks(classificationRunnable);
+        }
+
         if (record != null) {
-            record.stop();
+            try {
+                record.stop();
+                record.release();
+                record = null;
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+        }
+
+        if (bluetoothHelper != null) {
+            try {
+                bluetoothHelper.disconnect();
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+        }
+
+        if (classifier != null) {
+            classifier = null;
         }
     }
 }
