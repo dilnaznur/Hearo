@@ -36,6 +36,7 @@ public class MyForegroundService extends Service {
     public static final String EXTRA_CLASSIFICATIONS = "classifications";
     public static final String EXTRA_DANGER_TYPE = "danger_type";
 
+    private YAMNetCustomDetector customDetector;
     private AudioClassifier classifier;
     private TensorAudio tensor;
     private AudioRecord record;
@@ -73,6 +74,7 @@ public class MyForegroundService extends Service {
         } catch (IOException e) {
             e.printStackTrace();
         }
+        customDetector = new YAMNetCustomDetector(this);
     }
 
     @Override
@@ -103,7 +105,13 @@ public class MyForegroundService extends Service {
         record = classifier.createAudioRecord();
         record.startRecording();
 
-        handler = new Handler(Looper.getMainLooper());
+        if (handler == null) {
+            handler = new Handler(Looper.getMainLooper());
+        } else {
+            // Очищаем старые задачи
+            handler.removeCallbacksAndMessages(null);
+        }
+
         classificationRunnable = new Runnable() {
             @Override
             public void run() {
@@ -155,6 +163,73 @@ public class MyForegroundService extends Service {
                             dangerousSoundDetected = true;
                             detectedLabel = "microwave";
                             break;
+                        } else if ((label.contains("dog") || label.contains("bark")) &&
+                                prefs.getBoolean("dog_bark", false)) {
+                            dangerousSoundDetected = true;
+                            detectedLabel = "dog_bark";
+                            break;
+                        }
+                        else if ((label.contains("alarm") || label.contains("smoke alarm") ||
+                                label.contains("fire alarm")) && prefs.getBoolean("smoke_alarm", false)) {
+                            dangerousSoundDetected = true;
+                            detectedLabel = "smoke_alarm";
+                            break;
+                        }
+                        else if ((label.contains("knock") || label.contains("knocking")) &&
+                                prefs.getBoolean("door_knock", false)) {
+                            dangerousSoundDetected = true;
+                            detectedLabel = "door_knock";
+                            break;
+                        }
+                        else if ((label.contains("water") || label.contains("faucet") ||
+                                label.contains("tap")) && prefs.getBoolean("water_running", false)) {
+                            dangerousSoundDetected = true;
+                            detectedLabel = "water_running";
+                            break;
+                        }
+                        else if ((label.contains("phone") || label.contains("telephone") ||
+                                label.contains("ringtone")) && prefs.getBoolean("phone_ring", false)) {
+                            dangerousSoundDetected = true;
+                            detectedLabel = "phone_ring";
+                            break;
+                        }
+                        else if ((label.contains("timer") || label.contains("beep") ||
+                                label.contains("alarm clock")) && prefs.getBoolean("timer_beep", false)) {
+                            dangerousSoundDetected = true;
+                            detectedLabel = "timer_beep";
+                            break;
+                        }
+                        else if ((label.contains("thunder") || label.contains("thunderstorm")) &&
+                                prefs.getBoolean("thunder", false)) {
+                            dangerousSoundDetected = true;
+                            detectedLabel = "thunder";
+                            break;
+                        }
+                        else if ((label.contains("whistle") || label.contains("whistling")) &&
+                                prefs.getBoolean("whistle", false)) {
+                            dangerousSoundDetected = true;
+                            detectedLabel = "whistle";
+                            break;
+                        }
+                        else if ((label.contains("scream") || label.contains("screaming") ||
+                                label.contains("yell")) && prefs.getBoolean("scream", false)) {
+                            dangerousSoundDetected = true;
+                            detectedLabel = "scream";
+                            break;
+                        }
+                        else if ((label.contains("applause") || label.contains("clapping")) &&
+                                prefs.getBoolean("applause", false)) {
+                            dangerousSoundDetected = true;
+                            detectedLabel = "applause";
+                            break;
+                        }
+                    }
+
+                    if (!dangerousSoundDetected && customDetector != null) {
+                        String customSound = customDetector.detectCustomSound(output);
+                        if (customSound != null) {
+                            dangerousSoundDetected = true;
+                            detectedLabel = customSound;
                         }
                     }
 

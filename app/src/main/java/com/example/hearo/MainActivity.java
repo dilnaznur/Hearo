@@ -9,6 +9,7 @@ import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
 import android.view.View;
 import android.widget.ImageButton;
+import android.widget.Button;
 
 import java.util.Calendar;
 
@@ -54,6 +55,16 @@ public class MainActivity extends AppCompatActivity {
                 Intent intent = new Intent(MainActivity.this, PhraseCategoryActivity.class);
                 startActivity(intent);
             }
+        });
+
+        Button recordCustomButton = findViewById(R.id.buttonRecordCustom);
+        recordCustomButton.setOnClickListener(v -> {
+            startActivity(new Intent(this, CustomSoundActivity.class));
+        });
+
+        Button manageCustomButton = findViewById(R.id.buttonManageCustom);
+        manageCustomButton.setOnClickListener(v -> {
+            startActivity(new Intent(this, ManageCustomSoundsActivity.class));
         });
 
     }

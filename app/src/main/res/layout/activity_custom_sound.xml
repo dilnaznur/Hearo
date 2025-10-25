@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp"
+        android:gravity="center_horizontal">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Record Custom Sound"
+            android:textSize="22sp"
+            android:textStyle="bold"
+            android:gravity="center"
+            android:layout_marginBottom="12dp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="📝 Instructions:\n1. Press RECORD 3 times\n2. Make the SAME sound each time\n3. Enter a name\n4. Press SAVE"
+            android:textSize="13sp"
+            android:layout_marginBottom="12dp"
+            android:background="#E3F2FD"
+            android:padding="12dp" />
+
+        <TextView
+            android:id="@+id/sampleCountText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Samples recorded: 0/3"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:gravity="center"
+            android:layout_marginBottom="12dp"
+            android:padding="10dp"
+            android:background="#FFECB3" />
+
+        <Button
+            android:id="@+id/recordButton"
+            android:layout_width="180dp"
+            android:layout_height="80dp"
+            android:text="🎤\nRECORD"
+            android:textSize="18sp"
+            android:textStyle="bold"
+            android:layout_marginBottom="16dp"
+            android:background="@android:color/holo_red_light" />
+
+        <TextView
+            android:id="@+id/statusText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Ready to record"
+            android:textSize="15sp"
+            android:gravity="center"
+            android:layout_marginBottom="12dp"
+            android:padding="10dp"
+            android:background="#E8F5E9" />
+
+        <TextView
+            android:id="@+id/detectedClassesText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text=""
+            android:textSize="11sp"
+            android:layout_marginBottom="12dp"
+            android:padding="8dp"
+            android:background="#FFF9C4"
+            android:minHeight="50dp" />
+
+        <EditText
+            android:id="@+id/soundNameInput"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Enter sound name (e.g. 'My Dog Bark')"
+            android:textSize="16sp"
+            android:padding="12dp"
+            android:layout_marginBottom="12dp" />
+
+        <Button
+            android:id="@+id/saveButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="💾 SAVE SOUND"
+            android:textSize="16sp"
+            android:enabled="false" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="⚠️ Tip: Record in a quiet environment for best results"
+            android:textSize="11sp"
+            android:layout_marginTop="16dp"
+            android:layout_marginBottom="16dp"
+            android:textColor="#FF6600"
+            android:gravity="center" />
+
+    </LinearLayout>
+</ScrollView>

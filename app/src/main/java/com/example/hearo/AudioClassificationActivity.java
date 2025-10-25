@@ -38,6 +38,13 @@ public class AudioClassificationActivity extends AudioHelperActivity {
                 if (MyForegroundService.ACTION_CLASSIFICATION_RESULT.equals(intent.getAction())) {
                     // Получаем результаты классификации
                     String classifications = intent.getStringExtra(MyForegroundService.EXTRA_CLASSIFICATIONS);
+
+                    // НЕ ПЕРЕЗАПИСЫВАЕМ если показывается предупреждение
+                    if (warningImageView != null && warningImageView.getVisibility() == View.VISIBLE) {
+                        // Предупреждение активно - пропускаем обновление текста
+                        return;
+                    }
+
                     if (classifications != null && !classifications.isEmpty()) {
                         outputTextView.setText(classifications);
                     } else {
@@ -91,6 +98,12 @@ public class AudioClassificationActivity extends AudioHelperActivity {
                 imageHideTimer.cancel();
             }
 
+            // Красиво форматируем название звука
+            String displayName = formatDangerName(detectedDangerType);
+            outputTextView.setText(displayName);
+            outputTextView.setTextSize(28);
+            outputTextView.setTextColor(getResources().getColor(android.R.color.holo_red_dark));
+
             showWarningImage(detectedDangerType);
             currentDangerType = detectedDangerType;
 
@@ -102,9 +115,53 @@ public class AudioClassificationActivity extends AudioHelperActivity {
                     runOnUiThread(() -> {
                         hideWarningImage();
                         currentDangerType = "";
+                        // Возвращаем обычный размер текста
+                        outputTextView.setTextSize(16);
+                        outputTextView.setTextColor(getResources().getColor(android.R.color.black));
                     });
                 }
             }, 20000);
+        }
+    }
+
+    // ДОБАВЬТЕ этот новый метод:
+    private String formatDangerName(String type) {
+        switch (type) {
+            case "car_horn":
+                return "🚗 CAR HORN";
+            case "siren":
+                return "🚨 SIREN";
+            case "microwave":
+                return "📟 MICROWAVE";
+            case "crying":
+                return "👶 CRYING";
+            case "glass":
+                return "🔨 GLASS BREAKING";
+            case "doorbell":
+                return "🔔 DOORBELL";
+            case "dog_bark":
+                return "🐕 DOG BARK";
+            case "smoke_alarm":
+                return "ALARM";
+            case "door_knock":
+                return "🚪 DOOR KNOCK";
+            case "water_running":
+                return "💧 WATER RUNNING";
+            case "phone_ring":
+                return "📞 PHONE RING";
+            case "timer_beep":
+                return "⏰ TIMER BEEP";
+            case "thunder":
+                return "⚡ THUNDER";
+            case "whistle":
+                return "🎵 WHISTLE";
+            case "scream":
+                return "😱 SCREAM";
+            case "applause":
+                return "👏 APPLAUSE";
+            default:
+                // Кастомный звук - красиво форматируем
+                return "🎵 " + type.toUpperCase().replace("_", " ");
         }
     }
 
@@ -131,6 +188,40 @@ public class AudioClassificationActivity extends AudioHelperActivity {
             case "doorbell":
                 warningImageView.setImageResource(R.drawable.bell);
                 break;
+            case "dog_bark":
+                warningImageView.setImageResource(R.drawable.dog);
+                break;
+            case "smoke_alarm":
+                warningImageView.setImageResource(R.drawable.alarm);
+                break;
+            case "door_knock":
+                warningImageView.setImageResource(R.drawable.door);
+                break;
+            case "water_running":
+                warningImageView.setImageResource(R.drawable.water);
+                break;
+            case "phone_ring":
+                warningImageView.setImageResource(R.drawable.phone);
+                break;
+            case "timer_beep":
+                warningImageView.setImageResource(R.drawable.timer);
+                break;
+            case "thunder":
+                warningImageView.setImageResource(R.drawable.thunder);
+                break;
+            case "whistle":
+                warningImageView.setImageResource(R.drawable.whistle);
+                break;
+            case "scream":
+                warningImageView.setImageResource(R.drawable.scream);
+                break;
+            case "applause":
+                warningImageView.setImageResource(R.drawable.appl);
+                break;
+            default:
+                // Для кастомных звуков
+                warningImageView.setImageResource(R.drawable.ic_notification);
+                break;
         }
         warningImageView.setVisibility(View.VISIBLE);
     }
@@ -147,6 +238,8 @@ public class AudioClassificationActivity extends AudioHelperActivity {
         super.onDestroy();
         if (imageHideTimer != null) {
             imageHideTimer.cancel();
+            imageHideTimer.purge();
+            imageHideTimer = null;
         }
     }
 

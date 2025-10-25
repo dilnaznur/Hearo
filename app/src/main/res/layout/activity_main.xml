@@ -1,154 +1,167 @@
-<androidx.constraintlayout.widget.ConstraintLayout
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:padding="24dp"
     android:background="@drawable/back2"
-    tools:context=".MainActivity">
+    android:fillViewport="true">
 
-    <TextView
-        android:id="@+id/title"
-        android:layout_width="0dp"
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="#9ED4E4"
-        android:layout_marginTop="15dp"
-        android:layout_marginBottom="20dp"
-        android:gravity="center"
-        android:text="Your assistant - Hearo!"
-        android:textColor="#4D0659"
-        android:textSize="34sp"
-        android:textStyle="bold"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintHorizontal_bias="1.0"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintVertical_bias="0.046" />
+        android:padding="24dp"
+        tools:context=".MainActivity">
 
-    <ImageButton
-        android:id="@+id/buttonGo"
-        android:layout_width="160dp"
-        android:layout_height="160dp"
-        android:layout_marginStart="4dp"
-        android:background="@android:color/transparent"
-        android:contentDescription="Recognise"
-        android:src="@drawable/rec"
-        android:scaleType="centerCrop"
-        android:layout_marginTop="40dp"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintVertical_bias="0.246" />
+        <TextView
+            android:id="@+id/title"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:background="#9ED4E4"
+            android:layout_marginTop="15dp"
+            android:layout_marginBottom="20dp"
+            android:gravity="center"
+            android:text="Your assistant - Hearo!"
+            android:textColor="#4D0659"
+            android:textSize="34sp"
+            android:textStyle="bold"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
 
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="312dp"
-        android:fontFamily="sans-serif-medium"
-        android:text="Recognise"
-        android:textColor="#3A4DB6"
-        android:textColorLink="#40D3E1"
-        android:textSize="22sp"
-        app:layout_constraintBottom_toTopOf="@+id/buttonPhrase"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintHorizontal_bias="0.135"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintVertical_bias="0.175" />
+        <ImageButton
+            android:id="@+id/buttonGo"
+            android:layout_width="160dp"
+            android:layout_height="160dp"
+            android:layout_marginStart="4dp"
+            android:background="@android:color/transparent"
+            android:contentDescription="Recognise"
+            android:src="@drawable/rec"
+            android:scaleType="centerCrop"
+            android:layout_marginTop="40dp"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/title" />
 
-    <ImageButton
-        android:id="@+id/buttonSTT"
-        android:layout_width="160dp"
-        android:layout_height="160dp"
-        android:scaleType="centerCrop"
-        android:layout_marginRight="5dp"
-        android:layout_marginTop="40dp"
-        android:background="@android:color/transparent"
-        android:contentDescription="Conversation"
-        android:src="@drawable/speech"
+        <TextView
+            android:id="@+id/textViewRecognise"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="15dp"
+            android:fontFamily="sans-serif-medium"
+            android:text="Recognise"
+            android:textColor="#3A4DB6"
+            android:textSize="22sp"
+            app:layout_constraintEnd_toEndOf="@id/buttonGo"
+            app:layout_constraintStart_toStartOf="@id/buttonGo"
+            app:layout_constraintTop_toBottomOf="@id/buttonGo" />
 
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintHorizontal_bias="1.0"
-        app:layout_constraintStart_toEndOf="@+id/buttonGo"
-        app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintVertical_bias="0.246" />
+        <ImageButton
+            android:id="@+id/buttonSTT"
+            android:layout_width="160dp"
+            android:layout_height="160dp"
+            android:scaleType="centerCrop"
+            android:layout_marginEnd="5dp"
+            android:layout_marginTop="40dp"
+            android:background="@android:color/transparent"
+            android:contentDescription="Conversation"
+            android:src="@drawable/speech"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/title" />
 
-    <TextView
-        android:id="@+id/textView2"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="304dp"
-        android:fontFamily="sans-serif-medium"
-        android:text="Conversation"
-        android:textColor="#0B6770"
-        android:textSize="22sp"
-        app:layout_constraintBottom_toTopOf="@+id/buttonSet"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintHorizontal_bias="0.923"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintVertical_bias="0.235" />
+        <TextView
+            android:id="@+id/textView2"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="15dp"
+            android:fontFamily="sans-serif-medium"
+            android:text="Conversation"
+            android:textColor="#0B6770"
+            android:textSize="22sp"
+            app:layout_constraintEnd_toEndOf="@id/buttonSTT"
+            app:layout_constraintStart_toStartOf="@id/buttonSTT"
+            app:layout_constraintTop_toBottomOf="@id/buttonSTT" />
 
-    <ImageButton
-        android:id="@+id/buttonSet"
-        android:layout_width="160dp"
-        android:layout_height="160dp"
-        android:layout_marginRight="5dp"
-        android:layout_marginTop="40dp"
-        android:background="@android:color/transparent"
-        android:contentDescription="Settings"
-        android:src="@drawable/settings_icon"
-        android:scaleType="centerCrop"
+        <ImageButton
+            android:id="@+id/buttonPhrase"
+            android:layout_width="160dp"
+            android:layout_height="160dp"
+            android:layout_marginStart="5dp"
+            android:background="@android:color/transparent"
+            android:contentDescription="Phrases"
+            android:src="@drawable/phraze"
+            android:scaleType="centerCrop"
+            android:layout_marginTop="40dp"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/textViewRecognise" />
 
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintVertical_bias="0.707" />
+        <TextView
+            android:id="@+id/textViewPhrases"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="15dp"
+            android:fontFamily="sans-serif-medium"
+            android:text="Phrases"
+            android:textColor="#521077"
+            android:textSize="22sp"
+            app:layout_constraintEnd_toEndOf="@id/buttonPhrase"
+            app:layout_constraintStart_toStartOf="@id/buttonPhrase"
+            app:layout_constraintTop_toBottomOf="@id/buttonPhrase" />
 
-    <TextView
-        android:id="@+id/textView3"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="15dp"
-        android:fontFamily="sans-serif-medium"
-        android:text="Settings"
-        android:textColor="#5A0542"
-        android:textSize="22sp"
-        app:layout_constraintEnd_toEndOf="@id/buttonSet"
-        app:layout_constraintStart_toStartOf="@id/buttonSet"
-        app:layout_constraintTop_toBottomOf="@id/buttonSet" />
+        <ImageButton
+            android:id="@+id/buttonSet"
+            android:layout_width="160dp"
+            android:layout_height="160dp"
+            android:layout_marginEnd="5dp"
+            android:layout_marginTop="40dp"
+            android:background="@android:color/transparent"
+            android:contentDescription="Settings"
+            android:src="@drawable/settings_icon"
+            android:scaleType="centerCrop"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/textView2" />
 
-    <ImageButton
-        android:id="@+id/buttonPhrase"
-        android:layout_width="160dp"
-        android:layout_height="160dp"
-        android:layout_marginLeft="5dp"
-        android:background="@android:color/transparent"
-        android:contentDescription="Phrases"
-        android:src="@drawable/phraze"
-        android:scaleType="centerCrop"
-        android:layout_marginTop="40dp"
+        <TextView
+            android:id="@+id/textView3"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="15dp"
+            android:fontFamily="sans-serif-medium"
+            android:text="Settings"
+            android:textColor="#5A0542"
+            android:textSize="22sp"
+            app:layout_constraintEnd_toEndOf="@id/buttonSet"
+            app:layout_constraintStart_toStartOf="@id/buttonSet"
+            app:layout_constraintTop_toBottomOf="@id/buttonSet" />
 
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toStartOf="@+id/buttonSet"
-        app:layout_constraintHorizontal_bias="0.0"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintVertical_bias="0.707" />
+        <Button
+            android:id="@+id/buttonRecordCustom"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:text="🎤 Record Custom"
+            android:textSize="14sp"
+            android:layout_marginTop="24dp"
+            android:backgroundTint="#9ED4E4"
+            android:textColor="#4D0659"
+            app:layout_constraintTop_toBottomOf="@id/textViewPhrases"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintEnd_toEndOf="parent" />
 
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="15dp"
-        android:fontFamily="sans-serif-medium"
-        android:text="Phrases"
-        android:textColor="#521077"
-        android:textSize="22sp"
-        app:layout_constraintEnd_toEndOf="@id/buttonPhrase"
-        app:layout_constraintStart_toStartOf="@id/buttonPhrase"
-        app:layout_constraintTop_toBottomOf="@id/buttonPhrase" />
+        <Button
+            android:id="@+id/buttonManageCustom"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:text="⚙️ Manage Custom"
+            android:textSize="14sp"
+            android:layout_marginTop="8dp"
+            android:layout_marginBottom="16dp"
+            android:backgroundTint="#9ED4E4"
+            android:textColor="#4D0659"
+            app:layout_constraintTop_toBottomOf="@id/buttonRecordCustom"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintBottom_toBottomOf="parent" />
 
-</androidx.constraintlayout.widget.ConstraintLayout>
+    </androidx.constraintlayout.widget.ConstraintLayout>
+
+</ScrollView>
