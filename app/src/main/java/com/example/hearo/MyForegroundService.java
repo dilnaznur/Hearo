@@ -30,7 +30,10 @@ public class MyForegroundService extends Service {
 
     private static final String CHANNEL_ID = "AudioServiceChannel";
 
-    // Broadcast actions для отправки данных в Activity
+    // ✅ ДОБАВЛЕНЫ ДЕЙСТВИЯ ДЛЯ ПАУЗЫ/ВОЗОБНОВЛЕНИЯ
+    public static final String ACTION_PAUSE = "com.example.hearo.PAUSE_SERVICE";
+    public static final String ACTION_RESUME = "com.example.hearo.RESUME_SERVICE";
+
     public static final String ACTION_CLASSIFICATION_RESULT = "com.example.hearo.CLASSIFICATION_RESULT";
     public static final String ACTION_DANGER_DETECTED = "com.example.hearo.DANGER_DETECTED";
     public static final String EXTRA_CLASSIFICATIONS = "classifications";
@@ -46,27 +49,16 @@ public class MyForegroundService extends Service {
     private Handler handler;
     private Runnable classificationRunnable;
     private boolean isRunning = false;
+    private boolean isPaused = false; // ✅ ФЛАГ ПАУЗЫ
 
     @Override
     public void onCreate() {
         super.onCreate();
         createNotificationChannel();
-        startForeground(1, buildNotification());
+        startForeground(1, buildNotification("Audio Service", "Listening for sounds..."));
 
-        // Инициализация Bluetooth
-        bluetoothHelper = new BluetoothHelper(this);
-
-        // ПОПЫТКА подключения к ESP32 (не критично если не получится)
-        new Thread(() -> {
-            try {
-                if (bluetoothHelper.isBluetoothAvailable() && bluetoothHelper.isBluetoothEnabled()) {
-                    bluetoothHelper.connectToESP32();
-                }
-            } catch (Exception e) {
-                e.printStackTrace();
-                // Продолжаем работу без ESP32
-            }
-        }).start();
+        // ✅ ПОЛУЧАЕМ SINGLETON
+        bluetoothHelper = BluetoothHelper.getInstance(this);
 
         try {
             classifier = AudioClassifier.createFromFile(this, "yamnet_classification.tflite");
@@ -75,10 +67,42 @@ public class MyForegroundService extends Service {
             e.printStackTrace();
         }
         customDetector = new YAMNetCustomDetector(this);
+
+        // ✅ ОТЛОЖЕННОЕ подключение Bluetooth ПОСЛЕ инициализации AudioRecord
+        new Handler(Looper.getMainLooper()).postDelayed(() -> {
+            if (!bluetoothHelper.isConnected() &&
+                    bluetoothHelper.isBluetoothAvailable() &&
+                    bluetoothHelper.isBluetoothEnabled()) {
+
+                new Thread(() -> {
+                    try {
+                        Thread.sleep(500); // Дополнительная задержка
+                        if (!bluetoothHelper.isConnected()) {
+                            bluetoothHelper.connectToESP32();
+                        }
+                    } catch (Exception e) {
+                        e.printStackTrace();
+                    }
+                }).start();
+            }
+        }, 1000); // Подключаемся через 1 секунду после старта сервиса
     }
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        // ✅ ОБРАБОТКА ДЕЙСТВИЙ ПАУЗЫ/ВОЗОБНОВЛЕНИЯ
+        if (intent != null) {
+            String action = intent.getAction();
+
+            if (ACTION_PAUSE.equals(action)) {
+                pauseClassification();
+                return START_STICKY;
+            } else if (ACTION_RESUME.equals(action)) {
+                resumeClassification();
+                return START_STICKY;
+            }
+        }
+
         if (!isRunning) {
             startAudioClassification();
             isRunning = true;
@@ -90,6 +114,90 @@ public class MyForegroundService extends Service {
     @Override
     public IBinder onBind(Intent intent) {
         return null;
+    }
+
+    // ✅ МЕТОД ПАУЗЫ
+    private void pauseClassification() {
+        isPaused = true;
+
+        if (handler != null && classificationRunnable != null) {
+            handler.removeCallbacks(classificationRunnable);
+        }
+
+        if (record != null) {
+            try {
+                if (record.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING) {
+                    record.stop();
+                }
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+        }
+
+        // ✅ BLUETOOTH НЕ ТРОГАЕМ!
+        updateNotification("Audio Service (Paused)", "Service paused");
+    }
+
+    // ✅ МЕТОД ВОЗОБНОВЛЕНИЯ
+    private void resumeClassification() {
+        isPaused = false;
+
+        if (record != null) {
+            try {
+                if (record.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING) {
+                    record.startRecording();
+                }
+            } catch (Exception e) {
+                e.printStackTrace();
+                // Если не удалось, пересоздаём запись
+                if (classifier != null) {
+                    try {
+                        record.release();
+                    } catch (Exception ex) {
+                        ex.printStackTrace();
+                    }
+                    record = classifier.createAudioRecord();
+                    record.startRecording();
+                }
+            }
+        }
+
+        if (handler != null && classificationRunnable != null) {
+            handler.post(classificationRunnable);
+        }
+
+        updateNotification("Audio Service (Active)", "Listening for sounds...");
+
+        // ✅ Проверяем Bluetooth после возобновления
+        checkAndReconnectBluetooth();
+    }
+
+    // ✅ Проверка и переподключение Bluetooth
+    private void checkAndReconnectBluetooth() {
+        new Handler(Looper.getMainLooper()).postDelayed(() -> {
+            if (!bluetoothHelper.isConnected() &&
+                    bluetoothHelper.isBluetoothAvailable() &&
+                    bluetoothHelper.isBluetoothEnabled()) {
+
+                new Thread(() -> {
+                    try {
+                        bluetoothHelper.connectToESP32();
+                    } catch (Exception e) {
+                        e.printStackTrace();
+                    }
+                }).start();
+            }
+        }, 500);
+    }
+
+    // ✅ ОБНОВЛЕНИЕ УВЕДОМЛЕНИЯ
+    private void updateNotification(String title, String text) {
+        Notification notification = buildNotification(title, text);
+
+        NotificationManager notificationManager = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        if (notificationManager != null) {
+            notificationManager.notify(1, notification);
+        }
     }
 
     private void startAudioClassification() {
@@ -108,13 +216,17 @@ public class MyForegroundService extends Service {
         if (handler == null) {
             handler = new Handler(Looper.getMainLooper());
         } else {
-            // Очищаем старые задачи
             handler.removeCallbacksAndMessages(null);
         }
 
         classificationRunnable = new Runnable() {
             @Override
             public void run() {
+                // ✅ ПРОВЕРКА ПАУЗЫ
+                if (isPaused) {
+                    return; // Не выполняем классификацию если на паузе
+                }
+
                 try {
                     tensor.load(record);
                     List<Classifications> output = classifier.classify(tensor);
@@ -129,7 +241,6 @@ public class MyForegroundService extends Service {
                     }
                     finalOutput.sort((o1, o2) -> Float.compare(o2.getScore(), o1.getScore()));
 
-                    // Отправляем результаты в Activity для отображения
                     sendClassificationResults(finalOutput);
 
                     SharedPreferences prefs = getSharedPreferences("sound_prefs", MODE_PRIVATE);
@@ -234,7 +345,6 @@ public class MyForegroundService extends Service {
                     }
 
                     if (dangerousSoundDetected && !hasVibratedRecently) {
-                        // Отправка на ESP32 (если подключен)
                         if (bluetoothHelper != null) {
                             try {
                                 if (bluetoothHelper.isConnected()) {
@@ -242,11 +352,9 @@ public class MyForegroundService extends Service {
                                 }
                             } catch (Exception e) {
                                 e.printStackTrace();
-                                // Продолжаем работу без отправки на ESP32
                             }
                         }
 
-                        // Отправляем в Activity информацию об опасном звуке
                         sendDangerDetected(detectedLabel);
 
                         vibratePhone();
@@ -257,12 +365,12 @@ public class MyForegroundService extends Service {
                         new Handler().postDelayed(() -> hasVibratedRecently = false, 5000);
                     }
 
-                    if (isRunning) {
+                    if (isRunning && !isPaused) {
                         handler.postDelayed(this, 500);
                     }
                 } catch (Exception e) {
                     e.printStackTrace();
-                    if (isRunning) {
+                    if (isRunning && !isPaused) {
                         handler.postDelayed(this, 500);
                     }
                 }
@@ -271,7 +379,6 @@ public class MyForegroundService extends Service {
         handler.post(classificationRunnable);
     }
 
-    // Отправка результатов классификации в Activity
     private void sendClassificationResults(List<Category> results) {
         Intent intent = new Intent(ACTION_CLASSIFICATION_RESULT);
 
@@ -287,7 +394,6 @@ public class MyForegroundService extends Service {
         LocalBroadcastManager.getInstance(this).sendBroadcast(intent);
     }
 
-    // Отправка информации об опасном звуке в Activity
     private void sendDangerDetected(String dangerType) {
         Intent intent = new Intent(ACTION_DANGER_DETECTED);
         intent.putExtra(EXTRA_DANGER_TYPE, dangerType);
@@ -329,10 +435,10 @@ public class MyForegroundService extends Service {
         notificationManager.notify(2, builder.build());
     }
 
-    private Notification buildNotification() {
+    private Notification buildNotification(String title, String text) {
         return new NotificationCompat.Builder(this, CHANNEL_ID)
-                .setContentTitle("Audio Service")
-                .setContentText("Listening for sounds...")
+                .setContentTitle(title)
+                .setContentText(text)
                 .setSmallIcon(R.drawable.ic_notification)
                 .setOngoing(true)
                 .build();
@@ -356,6 +462,7 @@ public class MyForegroundService extends Service {
     public void onDestroy() {
         super.onDestroy();
         isRunning = false;
+        isPaused = false;
 
         if (handler != null && classificationRunnable != null) {
             handler.removeCallbacks(classificationRunnable);
@@ -371,13 +478,7 @@ public class MyForegroundService extends Service {
             }
         }
 
-        if (bluetoothHelper != null) {
-            try {
-                bluetoothHelper.disconnect();
-            } catch (Exception e) {
-                e.printStackTrace();
-            }
-        }
+        // ✅ BLUETOOTH НЕ ОТКЛЮЧАЕМ - Singleton сохраняет соединение
 
         if (classifier != null) {
             classifier = null;

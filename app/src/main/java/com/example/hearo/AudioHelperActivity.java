@@ -1,5 +1,7 @@
 package com.example.hearo;
 
+import android.app.ActivityManager;
+import android.content.Context;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
@@ -11,6 +13,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import android.Manifest;
 import androidx.core.app.ActivityCompat;
 import org.jetbrains.annotations.Nullable;
+import android.content.Intent;
 
 public class AudioHelperActivity extends AppCompatActivity {
     public final static int REQUEST_RECORD_AUDIO = 2033;
@@ -20,6 +23,7 @@ public class AudioHelperActivity extends AppCompatActivity {
     protected Button startRecordingButton;
     protected Button stopRecordingButton;
     protected BluetoothHelper bluetoothHelper;
+    private boolean wasServiceRunning = false;
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
@@ -33,7 +37,7 @@ public class AudioHelperActivity extends AppCompatActivity {
         stopRecordingButton.setEnabled(false);
 
         // Инициализация Bluetooth Helper
-        bluetoothHelper = new BluetoothHelper(this);
+        bluetoothHelper = BluetoothHelper.getInstance(this);
 
         // Проверка разрешения на запись аудио
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
@@ -45,6 +49,44 @@ public class AudioHelperActivity extends AppCompatActivity {
             if (!bluetoothHelper.hasBluetoothPermissions()) {
                 requestBluetoothPermissions();
             }
+        }
+        connectToESP32();
+    }
+
+    private void connectToESP32() {
+        if (!bluetoothHelper.isBluetoothAvailable()) {
+            Toast.makeText(this, "Bluetooth not available", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        if (!bluetoothHelper.isBluetoothEnabled()) {
+            Toast.makeText(this, "Please enable Bluetooth", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        new Thread(() -> {
+            boolean connected = bluetoothHelper.connectToESP32();
+            runOnUiThread(() -> {
+                if (connected) {
+                    Toast.makeText(this, "✓ Connected to ESP32", Toast.LENGTH_SHORT).show();
+                } else {
+                    Toast.makeText(this, "✗ ESP32 not connected", Toast.LENGTH_SHORT).show();
+                }
+            });
+        }).start();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        checkBluetoothStatus();
+    }
+
+    private void checkBluetoothStatus() {
+        if (bluetoothHelper.isConnected()) {
+            outputTextView.setText("✓ Bluetooth connected to ESP32\nReady to record");
+        } else {
+            outputTextView.setText("⚠️ Bluetooth not connected\nWill work without ESP32");
         }
     }
 
@@ -73,58 +115,100 @@ public class AudioHelperActivity extends AppCompatActivity {
     }
 
     public void onStartRecording(View view) {
+        // ✅ ПАУЗА вместо остановки
+        if (isServiceRunning()) {
+            pauseAudioService();
+            wasServiceRunning = true;
+            Toast.makeText(this, "⏸ Pausing sound detection...", Toast.LENGTH_SHORT).show();
+
+            // Даём время на паузу (уменьшено до 300 мс)
+            new android.os.Handler().postDelayed(() -> {
+                continueStartRecording();
+            }, 300);
+        } else {
+            continueStartRecording();
+        }
+    }
+
+    private void continueStartRecording() {
         startRecordingButton.setEnabled(false);
         stopRecordingButton.setEnabled(true);
 
-        // ПОПЫТКА подключения к ESP32 (не критично если не получится)
-        if (bluetoothHelper != null && bluetoothHelper.isBluetoothAvailable() && bluetoothHelper.isBluetoothEnabled()) {
-            new Thread(() -> {
-                try {
+        // ✅ Bluetooth уже подключен через Singleton!
+        if (bluetoothHelper.isConnected()) {
+            Toast.makeText(this, "✓ ESP32 connected", Toast.LENGTH_SHORT).show();
+            outputTextView.setText("✓ Recording started\nBluetooth: Connected");
+        } else {
+            // Попытка подключения если не подключены
+            if (bluetoothHelper.isBluetoothAvailable() && bluetoothHelper.isBluetoothEnabled()) {
+                outputTextView.setText("Connecting to ESP32...");
+                new Thread(() -> {
                     boolean connected = bluetoothHelper.connectToESP32();
                     runOnUiThread(() -> {
                         if (connected) {
-
+                            Toast.makeText(this, "✓ Connected to ESP32", Toast.LENGTH_SHORT).show();
+                            outputTextView.setText("✓ Recording started\nBluetooth: Connected");
                         } else {
-
+                            Toast.makeText(this, "Working without ESP32", Toast.LENGTH_SHORT).show();
+                            outputTextView.setText("✓ Recording started\nBluetooth: Not connected");
                         }
                     });
-                } catch (Exception e) {
-                    e.printStackTrace();
-                    runOnUiThread(() -> {
-
-                    });
-                }
-            }).start();
-        } else {
-
+                }).start();
+            } else {
+                Toast.makeText(this, "Working without ESP32", Toast.LENGTH_SHORT).show();
+                outputTextView.setText("✓ Recording started\nBluetooth: Not available");
+            }
         }
 
-        // Приложение продолжает работать в любом случае!
+        // TODO: Здесь ваш код для записи аудио
     }
 
     public void onStopRecording(View view) {
         startRecordingButton.setEnabled(true);
         stopRecordingButton.setEnabled(false);
 
-        // Отключение от ESP32 (если был подключен)
-        if (bluetoothHelper != null) {
-            try {
-                bluetoothHelper.disconnect();
-            } catch (Exception e) {
-                e.printStackTrace();
+        // TODO: Остановка записи
+
+        outputTextView.setText("Recording stopped");
+
+        // ✅ Возобновляем сервис автоматически
+        if (wasServiceRunning) {
+            new android.os.Handler().postDelayed(() -> {
+                resumeAudioService();
+                Toast.makeText(this, "▶ Sound detection resumed", Toast.LENGTH_SHORT).show();
+            }, 300);
+            wasServiceRunning = false;
+        }
+    }
+
+    private boolean isServiceRunning() {
+        ActivityManager activityManager = (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
+        if (activityManager != null) {
+            for (ActivityManager.RunningServiceInfo service :
+                    activityManager.getRunningServices(Integer.MAX_VALUE)) {
+                if (MyForegroundService.class.getName().equals(service.service.getClassName())) {
+                    return true;
+                }
             }
         }
+        return false;
+    }
+
+    private void pauseAudioService() {
+        Intent pauseIntent = new Intent(this, MyForegroundService.class);
+        pauseIntent.setAction(MyForegroundService.ACTION_PAUSE);
+        startService(pauseIntent);
+    }
+
+    private void resumeAudioService() {
+        Intent resumeIntent = new Intent(this, MyForegroundService.class);
+        resumeIntent.setAction(MyForegroundService.ACTION_RESUME);
+        startService(resumeIntent);
     }
 
     @Override
     protected void onDestroy() {
         super.onDestroy();
-        if (bluetoothHelper != null) {
-            try {
-                bluetoothHelper.disconnect();
-            } catch (Exception e) {
-                e.printStackTrace();
-            }
-        }
+        // Bluetooth НЕ отключаем - Singleton сохраняет соединение
     }
 }

@@ -2,9 +2,12 @@ package com.example.hearo;
 
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
-
+import android.app.ActivityManager;
+import android.content.Context;
 import android.content.Intent;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
 import android.speech.RecognizerIntent;
 import android.widget.Button;
 import android.widget.EditText;
@@ -16,7 +19,10 @@ public class ConversationActivity extends AppCompatActivity {
     EditText editText;
     Button sendButton;
     Button button;
+    TextView statusTextView;
+
     private BluetoothHelper bluetoothHelper;
+    private boolean wasServiceRunning = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -27,13 +33,34 @@ public class ConversationActivity extends AppCompatActivity {
         button = findViewById(R.id.button);
         editText = findViewById(R.id.editText);
         sendButton = findViewById(R.id.sendButton);
+        statusTextView = findViewById(R.id.statusTextView);
+
         sendButton.setOnClickListener(v -> sendTextMessage());
         button.setOnClickListener(v -> speak());
 
-        bluetoothHelper = new BluetoothHelper(this);
-
-        // ДОБАВИТЬ: Автоматическое подключение к ESP32
+        bluetoothHelper = BluetoothHelper.getInstance(this);
         connectToESP32();
+        updateStatusText();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        updateStatusText();
+    }
+
+    private void updateStatusText() {
+        wasServiceRunning = isServiceRunning();
+
+        if (statusTextView != null) {
+            if (wasServiceRunning) {
+                statusTextView.setText("⚠️ Sound detection is active");
+                statusTextView.setTextColor(getResources().getColor(android.R.color.holo_green_dark));
+            } else {
+                statusTextView.setText("✓ Ready for Speech-to-Text");
+                statusTextView.setTextColor(getResources().getColor(android.R.color.holo_green_dark));
+            }
+        }
     }
 
     private void connectToESP32() {
@@ -47,7 +74,6 @@ public class ConversationActivity extends AppCompatActivity {
             return;
         }
 
-        // Подключение в фоновом потоке
         new Thread(() -> {
             boolean connected = bluetoothHelper.connectToESP32();
             runOnUiThread(() -> {
@@ -61,6 +87,22 @@ public class ConversationActivity extends AppCompatActivity {
     }
 
     public void speak() {
+        // ✅ ПАУЗА вместо остановки
+        if (isServiceRunning()) {
+            pauseAudioService();
+            wasServiceRunning = true;
+            Toast.makeText(this, "⏸ Pausing sound detection...", Toast.LENGTH_SHORT).show();
+
+            // Даём время на паузу
+            new Handler().postDelayed(() -> {
+                startSpeechRecognition();
+            }, 300);
+        } else {
+            startSpeechRecognition();
+        }
+    }
+
+    private void startSpeechRecognition() {
         Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
         intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
         intent.putExtra(RecognizerIntent.EXTRA_PROMPT, "Start Speaking");
@@ -75,13 +117,21 @@ public class ConversationActivity extends AppCompatActivity {
             String spokenText = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS).get(0);
             textView.setText(spokenText);
 
-            // Отправка на ESP32
             if (bluetoothHelper != null && bluetoothHelper.isConnected()) {
                 bluetoothHelper.sendData("TEXT:" + spokenText);
                 Toast.makeText(this, "✓ Sent to ESP32", Toast.LENGTH_SHORT).show();
             } else {
                 Toast.makeText(this, "✗ Not connected to ESP32", Toast.LENGTH_SHORT).show();
             }
+        }
+
+        // ✅ Возобновляем сервис автоматически
+        if (wasServiceRunning) {
+            new Handler().postDelayed(() -> {
+                resumeAudioService();
+                Toast.makeText(this, "▶ Sound detection resumed", Toast.LENGTH_SHORT).show();
+            }, 500);
+            wasServiceRunning = false;
         }
     }
 
@@ -91,7 +141,6 @@ public class ConversationActivity extends AppCompatActivity {
             textView.setText(message);
             editText.setText("");
 
-            // ДОБАВИТЬ: Отправка на ESP32
             if (bluetoothHelper != null && bluetoothHelper.isConnected()) {
                 bluetoothHelper.sendData("TEXT:" + message);
                 Toast.makeText(this, "✓ Sent to ESP32", Toast.LENGTH_SHORT).show();
@@ -101,11 +150,34 @@ public class ConversationActivity extends AppCompatActivity {
         }
     }
 
+    private boolean isServiceRunning() {
+        ActivityManager activityManager = (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
+        if (activityManager != null) {
+            for (ActivityManager.RunningServiceInfo service :
+                    activityManager.getRunningServices(Integer.MAX_VALUE)) {
+                if (MyForegroundService.class.getName().equals(service.service.getClassName())) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private void pauseAudioService() {
+        Intent pauseIntent = new Intent(this, MyForegroundService.class);
+        pauseIntent.setAction(MyForegroundService.ACTION_PAUSE);
+        startService(pauseIntent);
+    }
+
+    private void resumeAudioService() {
+        Intent resumeIntent = new Intent(this, MyForegroundService.class);
+        resumeIntent.setAction(MyForegroundService.ACTION_RESUME);
+        startService(resumeIntent);
+    }
+
     @Override
     protected void onDestroy() {
         super.onDestroy();
-        if (bluetoothHelper != null) {
-            bluetoothHelper.disconnect();
-        }
+        // Bluetooth НЕ отключаем - Singleton живёт дальше
     }
 }

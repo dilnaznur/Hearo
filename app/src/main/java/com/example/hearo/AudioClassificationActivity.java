@@ -9,6 +9,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.ImageView;
+import android.widget.Toast;
 import androidx.localbroadcastmanager.content.LocalBroadcastManager;
 import org.jetbrains.annotations.Nullable;
 import java.util.Timer;
@@ -41,7 +42,6 @@ public class AudioClassificationActivity extends AudioHelperActivity {
 
                     // НЕ ПЕРЕЗАПИСЫВАЕМ если показывается предупреждение
                     if (warningImageView != null && warningImageView.getVisibility() == View.VISIBLE) {
-                        // Предупреждение активно - пропускаем обновление текста
                         return;
                     }
 
@@ -70,7 +70,6 @@ public class AudioClassificationActivity extends AudioHelperActivity {
     @Override
     protected void onPause() {
         super.onPause();
-        // Отписываемся от получения данных когда Activity не видна
         if (classificationReceiver != null) {
             LocalBroadcastManager.getInstance(this).unregisterReceiver(classificationReceiver);
         }
@@ -78,15 +77,57 @@ public class AudioClassificationActivity extends AudioHelperActivity {
 
     @Override
     public void onStartRecording(View view) {
-        super.onStartRecording(view);
+        // ✅ НЕ ВЫЗЫВАЕМ super.onStartRecording() - это для AudioHelperActivity!
+        // AudioClassificationActivity работает только с сервисом
+
+        startRecordingButton.setEnabled(false);
+        stopRecordingButton.setEnabled(true);
 
         warningImageView = findViewById(R.id.warningImageView);
 
-        // Запускаем ТОЛЬКО Service, вся классификация будет там
-        // Activity только получает и показывает результаты
+        // Проверяем Bluetooth статус
+        if (bluetoothHelper.isConnected()) {
+            Toast.makeText(this, "✓ ESP32 connected", Toast.LENGTH_SHORT).show();
+        } else {
+            // Пробуем подключиться
+            if (bluetoothHelper.isBluetoothAvailable() && bluetoothHelper.isBluetoothEnabled()) {
+                new Thread(() -> {
+                    boolean connected = bluetoothHelper.connectToESP32();
+                    runOnUiThread(() -> {
+                        if (connected) {
+                            Toast.makeText(this, "✓ Connected to ESP32", Toast.LENGTH_SHORT).show();
+                        }
+                    });
+                }).start();
+            }
+        }
+
+        // Запускаем сервис если не запущен
         if (!foregroundServiceRunning()) {
             startForegroundService();
+            outputTextView.setText("Starting sound detection...");
+        } else {
+            // Сервис уже работает - просто возобновляем если был на паузе
+            resumeAudioService();
+            outputTextView.setText("Sound detection active");
         }
+    }
+
+    @Override
+    public void onStopRecording(View view) {
+        // ✅ НЕ ВЫЗЫВАЕМ super.onStopRecording()
+
+        startRecordingButton.setEnabled(true);
+        stopRecordingButton.setEnabled(false);
+
+        stopForegroundAudioService();
+
+        // Очищаем экран
+        if (outputTextView != null) {
+            outputTextView.setText("Sound detection stopped");
+        }
+        hideWarningImage();
+        currentDangerType = "";
     }
 
     // Обработка обнаруженного опасного звука
@@ -98,7 +139,6 @@ public class AudioClassificationActivity extends AudioHelperActivity {
                 imageHideTimer.cancel();
             }
 
-            // Красиво форматируем название звука
             String displayName = formatDangerName(detectedDangerType);
             outputTextView.setText(displayName);
             outputTextView.setTextSize(28);
@@ -107,7 +147,6 @@ public class AudioClassificationActivity extends AudioHelperActivity {
             showWarningImage(detectedDangerType);
             currentDangerType = detectedDangerType;
 
-            // Скрываем картинку через 20 секунд
             imageHideTimer = new Timer();
             imageHideTimer.schedule(new TimerTask() {
                 @Override
@@ -115,7 +154,6 @@ public class AudioClassificationActivity extends AudioHelperActivity {
                     runOnUiThread(() -> {
                         hideWarningImage();
                         currentDangerType = "";
-                        // Возвращаем обычный размер текста
                         outputTextView.setTextSize(16);
                         outputTextView.setTextColor(getResources().getColor(android.R.color.black));
                     });
@@ -124,7 +162,6 @@ public class AudioClassificationActivity extends AudioHelperActivity {
         }
     }
 
-    // ДОБАВЬТЕ этот новый метод:
     private String formatDangerName(String type) {
         switch (type) {
             case "car_horn":
@@ -142,7 +179,7 @@ public class AudioClassificationActivity extends AudioHelperActivity {
             case "dog_bark":
                 return "🐕 DOG BARK";
             case "smoke_alarm":
-                return "ALARM";
+                return "🚨 SMOKE ALARM";
             case "door_knock":
                 return "🚪 DOOR KNOCK";
             case "water_running":
@@ -160,12 +197,10 @@ public class AudioClassificationActivity extends AudioHelperActivity {
             case "applause":
                 return "👏 APPLAUSE";
             default:
-                // Кастомный звук - красиво форматируем
                 return "🎵 " + type.toUpperCase().replace("_", " ");
         }
     }
 
-    // Показываем картинку в зависимости от типа опасного звука
     private void showWarningImage(String type) {
         if (warningImageView == null) return;
 
@@ -219,18 +254,46 @@ public class AudioClassificationActivity extends AudioHelperActivity {
                 warningImageView.setImageResource(R.drawable.appl);
                 break;
             default:
-                // Для кастомных звуков
                 warningImageView.setImageResource(R.drawable.ic_notification);
                 break;
         }
         warningImageView.setVisibility(View.VISIBLE);
     }
 
-    // Скрываем картинку предупреждения
     private void hideWarningImage() {
         if (warningImageView != null) {
             warningImageView.setVisibility(View.GONE);
         }
+    }
+
+    private void startForegroundService() {
+        Intent serviceIntent = new Intent(this, MyForegroundService.class);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            startForegroundService(serviceIntent);
+        } else {
+            startService(serviceIntent);
+        }
+    }
+
+    private void resumeAudioService() {
+        Intent resumeIntent = new Intent(this, MyForegroundService.class);
+        resumeIntent.setAction(MyForegroundService.ACTION_RESUME);
+        startService(resumeIntent);
+    }
+
+    public void stopForegroundAudioService() {
+        Intent stopIntent = new Intent(this, MyForegroundService.class);
+        stopService(stopIntent);
+    }
+
+    public boolean foregroundServiceRunning() {
+        ActivityManager activityManager = (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
+        for (ActivityManager.RunningServiceInfo service : activityManager.getRunningServices(Integer.MAX_VALUE)) {
+            if (MyForegroundService.class.getName().equals(service.service.getClassName())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Override
@@ -241,45 +304,5 @@ public class AudioClassificationActivity extends AudioHelperActivity {
             imageHideTimer.purge();
             imageHideTimer = null;
         }
-    }
-
-    @Override
-    public void onStopRecording(View view) {
-        super.onStopRecording(view);
-        stopForegroundAudioService();
-
-        // Очищаем экран
-        if (outputTextView != null) {
-            outputTextView.setText("");
-        }
-        hideWarningImage();
-        currentDangerType = "";
-    }
-
-    // Запуск Foreground Service
-    private void startForegroundService() {
-        Intent serviceIntent = new Intent(this, MyForegroundService.class);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            startForegroundService(serviceIntent);
-        } else {
-            startService(serviceIntent);
-        }
-    }
-
-    // Остановка Foreground Service
-    public void stopForegroundAudioService() {
-        Intent stopIntent = new Intent(this, MyForegroundService.class);
-        stopService(stopIntent);
-    }
-
-    // Проверка, запущен ли Service
-    public boolean foregroundServiceRunning() {
-        ActivityManager activityManager = (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
-        for (ActivityManager.RunningServiceInfo service : activityManager.getRunningServices(Integer.MAX_VALUE)) {
-            if (MyForegroundService.class.getName().equals(service.service.getClassName())) {
-                return true;
-            }
-        }
-        return false;
     }
 }
